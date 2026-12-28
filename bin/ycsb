@@ -85,6 +85,7 @@ DATABASES = {
     "ignite-sql"   : "site.ycsb.db.ignite.IgniteSqlClient",
     "infinispan-cs": "site.ycsb.db.InfinispanRemoteClient",
     "infinispan"   : "site.ycsb.db.InfinispanClient",
+    "iocl"         : "site.ycsb.db.iocl.IOCLClient",
     "jdbc"         : "site.ycsb.db.JdbcDBClient",
     "kudu"         : "site.ycsb.db.KuduYCSBClient",
     "memcached"    : "site.ycsb.db.MemcachedClient",

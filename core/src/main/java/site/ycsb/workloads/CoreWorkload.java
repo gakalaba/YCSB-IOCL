@@ -354,6 +354,10 @@ public class CoreWorkload extends Workload {
   public static final String INSERTION_KEEP_GOING_ON_ERROR = "core_workload_insertion_keep_going_on_error";
   public static final String INSERTION_KEEP_GOING_ON_ERROR_DEFAULT = "false";
 
+  /** Stop the run phase when an insert fails, without acknowledging the key. */
+  public static final String STOP_ON_TRANSACTION_INSERT_ERROR = "stopontransactioninserterror";
+  private boolean stopOnTransactionInsertError;
+
   /**
    * Field name prefix.
    */
@@ -430,6 +434,7 @@ public class CoreWorkload extends Workload {
   @Override
   public void init(Properties p) throws WorkloadException {
     table = p.getProperty(TABLENAME_PROPERTY, TABLENAME_PROPERTY_DEFAULT);
+    stopOnTransactionInsertError = Boolean.parseBoolean(p.getProperty(STOP_ON_TRANSACTION_INSERT_ERROR, "false"));
 
     fieldcount =
         Long.parseLong(p.getProperty(FIELD_COUNT_PROPERTY, FIELD_COUNT_PROPERTY_DEFAULT));
@@ -853,13 +858,22 @@ public class CoreWorkload extends Workload {
     // choose the next key
     long keynum = transactioninsertkeysequence.nextValue();
 
+    boolean acknowledge = !stopOnTransactionInsertError;
     try {
       String dbkey = CoreWorkload.buildKeyName(keynum, zeropadding, orderedinserts);
 
       HashMap<String, ByteIterator> values = buildValues(dbkey);
-      db.insert(table, dbkey, values);
+      Status status = db.insert(table, dbkey, values);
+      if (stopOnTransactionInsertError && !Status.OK.equals(status)) {
+        requestStop();
+        System.err.println("Stopping workload after failed insert for " + dbkey + " (" + status + ")");
+      } else {
+        acknowledge = true;
+      }
     } finally {
-      transactioninsertkeysequence.acknowledge(keynum);
+      if (acknowledge) {
+        transactioninsertkeysequence.acknowledge(keynum);
+      }
     }
   }
 
