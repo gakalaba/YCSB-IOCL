@@ -2,6 +2,30 @@
 
 This binding runs YCSB A–D with one 100-byte field per record and one operation per application request. The Java worker talks over loopback to `ycsb_adapter` in the IOCL repository. The adapter uses `strongstore::Client` for VR, IOCL_CT, and `span-lock`. Spanner operations complete when the transaction commits.
 
+## Run through the experiment runner
+
+From the IOCL checkout, use the same command as the native experiments.
+
+```sh
+python3 ./experiments/run_multiple_experiments.py experiments/configs/YCSB.json
+```
+
+The config keeps Figure 7's ten shards, five replicas per shard, five client hosts, and WAN latency matrix. The runner builds the IOCL server and adapter and packages the YCSB binding once. It stages the artifacts, starts empty replicas and one adapter per client host, loads the records, runs the workload, collects logs, and stops the processes it started. It starts with a fresh dataset for each protocol, workload, and repetition. The controller needs the IOCL build dependencies, a JDK, and Maven. Remote clients need Java, and the existing CloudLab SSH and experiment-network setup must be available.
+
+Set `ycsb.workloads` to any list from `A`, `B`, `C`, and `D`, and `ycsb.protocols` to any list from `vr`, `iocl_ct`, and `span-lock`. The runner takes the cross product and repeats each case `num_experiment_runs` times. Set `ycsb.num_keys`, `ycsb.operation_count`, `ycsb.value_size` in bytes, `ycsb.threads_per_client`, and `ycsb.load_threads_per_client` to size the experiment. The optional `ycsb.target_ops_per_sec` is the total request rate across the active clients, and zero means unthrottled. `ycsb.repo` points to the YCSB checkout, relative to IOCL or absolute. `fieldcount` and `fanout` must currently both be `1`. The runner rejects settings for milestones the binding does not yet implement.
+
+Optional settings include `ycsb.maven` on the controller, `ycsb.java` on the client hosts, `ycsb.native_build_directory`, `ycsb.build_jobs`, `ycsb.adapter_port`, `ycsb.request_timeout_ms`, and `ycsb.phase_timeout_seconds`.
+
+`ycsb.operation_count` maps to stock YCSB `operationcount` and controls when the measured phase stops. `ycsb.target_ops_per_sec` maps to stock YCSB `-target` and controls pacing. The config values are totals for the case. A–C divide them across the client hosts, and D uses the whole allocation on `ycsb.workload_d_client` because stock YCSB keeps the recent-key sequence and insert IDs within one JVM.
+
+For a closed-loop concurrency sweep, use `"threads_per_client": [16, 32, 64, 128, 256]` in `ycsb` and omit `target_ops_per_sec` or set it to zero. The runner gives each thread count its own case, names the directory with `threads-N`, and loads a fresh dataset for each case. Keep `load_threads_per_client` fixed to control load-phase parallelism separately. If omitted, it defaults to the first sweep value. The measured operation budget must cover at least one operation per worker at the largest point.
+
+Each active host runs one load or run JVM at a time. Each YCSB worker thread has a persistent connection and one C++ client session in the adapter. The adapter handles its clients on one event loop. The OS schedules the JVMs and adapters with their default CPU affinity. A local run puts all logical hosts on the same machine.
+
+Loading divides the initial record IDs among the loader JVMs with YCSB `insertstart` and `insertcount`, so each row is inserted once. The adapter independently assigns each key to a backend shard by hashing the key. Figure 7's native partitioner assigns the top 3,000 numeric key ranks to balance estimated Zipf traffic. YCSB uses scrambled Zipfian key selection in A–C and encodes the IDs as hashed keys by default, so the native partitioner's key-rank assumptions do not carry over directly. Shard load and tail latency can therefore differ from the native benchmark even with the same replica placement.
+
+The runner prints the results directory. Each case saves the effective config, replica and adapter logs, and per-host `load-*.log` and `run-*.log` files containing YCSB's native text report. YCSB reports each JVM's throughput, per-operation latency in microseconds, and status counts. The runner validates operation counts and statuses and saves the validated totals in `summary.json`. Combined latency percentiles and plots are outside the current runner. To run on loopback, set `run_locally=true` in a copy of the config and reduce the topology and counts for a smoke test.
+
 ## Build and start the adapter
 
 From the IOCL checkout, build the adapter and server using that checkout's native dependencies.
