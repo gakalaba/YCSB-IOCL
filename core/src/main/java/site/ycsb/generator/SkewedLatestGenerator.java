@@ -25,8 +25,12 @@ public class SkewedLatestGenerator extends NumberGenerator {
   private final ZipfianGenerator zipfian;
 
   public SkewedLatestGenerator(CounterGenerator basis) {
+    this(basis, ZipfianGenerator.ZIPFIAN_CONSTANT);
+  }
+
+  public SkewedLatestGenerator(CounterGenerator basis, double zipfianConstant) {
     this.basis = basis;
-    zipfian = new ZipfianGenerator(this.basis.lastValue());
+    zipfian = new ZipfianGenerator(this.basis.lastValue(), zipfianConstant);
     nextValue();
   }
 

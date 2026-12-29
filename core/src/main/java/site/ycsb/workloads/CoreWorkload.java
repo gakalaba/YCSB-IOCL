@@ -452,6 +452,17 @@ public class CoreWorkload extends Workload {
     }
     String requestdistrib =
         p.getProperty(REQUEST_DISTRIBUTION_PROPERTY, REQUEST_DISTRIBUTION_PROPERTY_DEFAULT);
+    double zipfianConstant = ZipfianGenerator.ZIPFIAN_CONSTANT;
+    if (requestdistrib.equals("zipfian") || requestdistrib.equals("latest")) {
+      try {
+        zipfianConstant = Double.parseDouble(p.getProperty("zipfianconstant", String.valueOf(zipfianConstant)));
+      } catch (NumberFormatException e) {
+        throw new WorkloadException("zipfianconstant must be a number between 0 (inclusive) and 1 (exclusive)", e);
+      }
+      if (!(zipfianConstant >= 0 && zipfianConstant < 1)) {
+        throw new WorkloadException("zipfianconstant must be between 0 (inclusive) and 1 (exclusive)");
+      }
+    }
     int minscanlength =
         Integer.parseInt(p.getProperty(MIN_SCAN_LENGTH_PROPERTY, MIN_SCAN_LENGTH_PROPERTY_DEFAULT));
     int maxscanlength =
@@ -530,9 +541,10 @@ public class CoreWorkload extends Workload {
       int opcount = Integer.parseInt(p.getProperty(Client.OPERATION_COUNT_PROPERTY));
       int expectednewkeys = (int) ((opcount) * insertproportion * 2.0); // 2 is fudge factor
 
-      keychooser = new ScrambledZipfianGenerator(insertstart, insertstart + insertcount + expectednewkeys);
+      keychooser = new ScrambledZipfianGenerator(insertstart, insertstart + insertcount + expectednewkeys,
+          zipfianConstant);
     } else if (requestdistrib.compareTo("latest") == 0) {
-      keychooser = new SkewedLatestGenerator(transactioninsertkeysequence);
+      keychooser = new SkewedLatestGenerator(transactioninsertkeysequence, zipfianConstant);
     } else if (requestdistrib.equals("hotspot")) {
       double hotsetfraction =
           Double.parseDouble(p.getProperty(HOTSPOT_DATA_FRACTION, HOTSPOT_DATA_FRACTION_DEFAULT));

@@ -87,6 +87,11 @@ zipfian constant
     itemcount = this.max - this.min + 1;
     if (zipfianconstant == USED_ZIPFIAN_CONSTANT) {
       gen = new ZipfianGenerator(0, ITEM_COUNT, zipfianconstant, ZETAN);
+    } else if (zipfianconstant == 0.8) {
+      // Precomputed generalized harmonic sums over the inclusive range 0 through ITEM_COUNT.
+      gen = new ZipfianGenerator(0, ITEM_COUNT, zipfianconstant, 495.5624615991039);
+    } else if (zipfianconstant == 0.9) {
+      gen = new ZipfianGenerator(0, ITEM_COUNT, zipfianconstant, 90.5698859820977);
     } else {
       gen = new ZipfianGenerator(0, ITEM_COUNT, zipfianconstant);
     }
