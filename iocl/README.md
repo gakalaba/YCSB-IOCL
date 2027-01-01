@@ -32,6 +32,8 @@ The adapter assigns each key to a backend shard by hashing the key. Figure 7's n
 
 The runner prints the results directory. Each case saves the effective config, replica and adapter logs, and per-host `run-*.log` YCSB reports. Client load mode also produces `load-*.log` reports. YCSB reports each JVM's throughput, per-operation latency in microseconds, and status counts. The runner validates operation counts and statuses and saves the totals in `summary.json`. Combined latency percentiles and plots are outside the current runner. A loopback smoke test needs its own config with `run_locally=true`, the WAN mode removed, and smaller topology and counts.
 
+To resume an interrupted sweep, set `IOCL_YCSB_RESUME_DIR` to the original results directory and pass the original config or the directory's `requested.json`. The runner reuses the original build and skips cases with validated summaries. An incomplete case is moved into a `resume-*` directory before it is retried, so its logs stay available.
+
 ## Build and start the adapter
 
 From the IOCL checkout, build the adapter and server using that checkout's native dependencies.
